@@ -44,6 +44,59 @@ You'll see things like:
 
 ---
 
+## Two ways to set up the realm
+
+- **Option A — Terraform (recommended).** Everything below (realm, roles, users, clients, the whole authz model) is declared in [terraform/](terraform/). One command builds it. Skip to *"Option A: Terraform"*.
+- **Option B — Manual admin console.** The click-by-click walkthrough, good for *understanding* what each object is. That's "Step 1" onward.
+
+---
+
+## Option A: Terraform (the real-world way)
+
+Prereqs: Docker + the `terraform` CLI (`terraform version`).
+
+```bash
+docker compose up -d                       # start Keycloak
+cd terraform
+terraform init                             # download the keycloak provider
+terraform plan                             # dry-run: see the 28 objects it will create
+terraform apply                            # build them
+terraform output -raw docs_api_secret      # copy into backend/.env (KC_CLIENT_SECRET)
+```
+
+That's the whole realm. To change anything — add a role, tighten a policy — edit the `.tf` file and `terraform apply` again; it only changes the diff. `terraform destroy` removes everything.
+
+Files (read them top-to-bottom, they're commented as a lesson):
+
+| File | What it declares |
+|---|---|
+| [providers.tf](terraform/providers.tf) | The keycloak provider + how to auth to Keycloak |
+| [variables.tf](terraform/variables.tf) | Inputs (URL, admin creds) with defaults |
+| [realm.tf](terraform/realm.tf) | The `docs-app` realm + the 3 roles |
+| [users.tf](terraform/users.tf) | alice/bob/carol + role assignments |
+| [clients.tf](terraform/clients.tf) | `docs-web` (SPA, PKCE) + `docs-api` (resource server) + audience mapper |
+| [authz.tf](terraform/authz.tf) | **The ABAC model**: scopes, resources, policies, permissions |
+| [outputs.tf](terraform/outputs.tf) | Prints the generated client secret |
+
+> **Sanity check it without the FE.** This proves the policy engine works end-to-end:
+> ```bash
+> ISSUER=http://localhost:8080/realms/docs-app
+> TOK=$(curl -s -X POST $ISSUER/protocol/openid-connect/token \
+>   -d client_id=docs-web -d grant_type=password -d username=bob -d password=password \
+>   | grep -o '"access_token":"[^"]*"' | cut -d'"' -f4)
+> curl -s -o /dev/null -w '%{http_code}\n' -X POST $ISSUER/protocol/openid-connect/token \
+>   -H "Authorization: Bearer $TOK" \
+>   -d grant_type=urn:ietf:params:oauth:grant-type:uma-ticket \
+>   -d audience=docs-api -d permission="Document#document:write" -d response_mode=decision
+> # bob is a viewer → 403.  Try alice (editor) → 200.
+> ```
+
+Once the realm exists, jump to **Step 8 — Wire up the backend**.
+
+---
+
+## Option B: Manual admin console walkthrough
+
 ## Step 1 — Start Keycloak
 
 ```bash
