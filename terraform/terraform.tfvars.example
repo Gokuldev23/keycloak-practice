@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars and edit if your Keycloak differs from the defaults.
+# All of these already have defaults in variables.tf, so you only need this file
+# if you want to override (e.g. a remote Keycloak, different admin password).
+
+# kc_url            = "http://localhost:8080"
+# kc_admin_user     = "admin"
+# kc_admin_password = "admin"
+# user_password     = "password"

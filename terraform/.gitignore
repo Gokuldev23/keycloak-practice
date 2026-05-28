@@ -1,0 +1,6 @@
+# Never commit these:
+.terraform/          # downloaded provider binaries (huge)
+*.tfstate            # the state file — may contain secrets
+*.tfstate.backup
+*.tfvars             # may contain real passwords (commit *.tfvars.example instead)
+.terraform.lock.hcl  # optional to commit; ignored here for the tutorial
